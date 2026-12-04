@@ -8,14 +8,10 @@ class OdomRelay(Node):
     def __init__(self):
         super().__init__('odom_relay')
         self.declare_parameter('time_offset_seconds', 0.0)
-        self.declare_parameter('auto_time_offset', True)
         self.declare_parameter('pose_xy_stddev', 0.05)
         self.declare_parameter('pose_yaw_stddev', 0.0872665)
         self.declare_parameter('twist_xy_stddev', 0.10)
         self.declare_parameter('twist_yaw_stddev', 0.10)
-        self.auto_time_offset = bool(
-            self.get_parameter('auto_time_offset').value
-        )
         self.time_offset = float(
             self.get_parameter('time_offset_seconds').value
         )
@@ -31,7 +27,6 @@ class OdomRelay(Node):
         self.twist_yaw_variance = float(
             self.get_parameter('twist_yaw_stddev').value
         ) ** 2
-        self.offset_initialized = not self.auto_time_offset
         self.publisher = self.create_publisher(
             Odometry,
             '/odom_local',
@@ -45,23 +40,6 @@ class OdomRelay(Node):
         )
 
     def callback(self, msg: Odometry):
-        if not self.offset_initialized:
-            stamp = rclpy.time.Time.from_msg(msg.header.stamp)
-            if stamp.nanoseconds <= 0:
-                self.get_logger().warning(
-                    'Ignorando odometría con timestamp no válido durante '
-                    'la calibración temporal.'
-                )
-                return
-            self.time_offset = (
-                self.get_clock().now() - stamp
-            ).nanoseconds / 1e9
-            self.offset_initialized = True
-            self.get_logger().info(
-                'Offset temporal de odometría calculado automáticamente: '
-                f'{self.time_offset:.3f} s.'
-            )
-
         corrected = Odometry()
         corrected.header = msg.header
         corrected.header.stamp = (

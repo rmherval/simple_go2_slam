@@ -26,6 +26,10 @@ public:
     max_angular_velocity_ = declare_parameter("max_angular_velocity", 0.50);
     command_timeout_ = declare_parameter("command_timeout", 0.5);
     publish_stop_on_start_ = declare_parameter("publish_stop_on_start", true);
+    // Commands smaller than this are treated as "stop": Move(0,0,0) keeps
+    // the Go2 stepping in place, StopMove makes it stand still.
+    linear_deadband_ = declare_parameter("linear_deadband", 0.02);
+    angular_deadband_ = declare_parameter("angular_deadband", 0.05);
 
     if (max_linear_velocity_ < 0.0 || max_lateral_velocity_ < 0.0 ||
       max_angular_velocity_ < 0.0 || command_timeout_ <= 0.0)
@@ -48,7 +52,7 @@ public:
       max_linear_velocity_, max_lateral_velocity_, max_angular_velocity_);
 
     if (publish_stop_on_start_) {
-      publishStop();
+      publishStop("Startup");
     }
   }
 
@@ -80,13 +84,22 @@ private:
     const double y = clampFinite(msg->linear.y, max_lateral_velocity_);
     const double z = clampFinite(msg->angular.z, max_angular_velocity_);
 
+    last_command_time_ = now();
+    if (std::abs(x) < linear_deadband_ && std::abs(y) < linear_deadband_ &&
+      std::abs(z) < angular_deadband_)
+    {
+      if (!stopped_) {
+        publishStop("Zero /cmd_vel");
+      }
+      return;
+    }
+
     auto request = makeRequest(kMoveApiId);
     request.parameter =
       "{\"x\":" + std::to_string(x) +
       ",\"y\":" + std::to_string(y) +
       ",\"z\":" + std::to_string(z) + "}";
     request_publisher_->publish(request);
-    last_command_time_ = now();
     stopped_ = false;
   }
 
@@ -94,15 +107,15 @@ private:
   {
     const double elapsed = (now() - last_command_time_).seconds();
     if (!stopped_ && elapsed >= command_timeout_) {
-      publishStop();
+      publishStop("No recent /cmd_vel command");
     }
   }
 
-  void publishStop()
+  void publishStop(const char * reason)
   {
     request_publisher_->publish(makeRequest(kStopMoveApiId));
     stopped_ = true;
-    RCLCPP_WARN(get_logger(), "No recent /cmd_vel command; sent StopMove");
+    RCLCPP_INFO(get_logger(), "%s; sent StopMove", reason);
   }
 
   rclcpp::Publisher<unitree_api::msg::Request>::SharedPtr request_publisher_;
@@ -113,6 +126,8 @@ private:
   double max_lateral_velocity_;
   double max_angular_velocity_;
   double command_timeout_;
+  double linear_deadband_;
+  double angular_deadband_;
   bool publish_stop_on_start_;
   bool stopped_;
 };

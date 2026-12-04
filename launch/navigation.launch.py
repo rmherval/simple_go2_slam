@@ -3,6 +3,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import LifecycleNode, Node
@@ -15,6 +16,9 @@ def generate_launch_description():
 
     map_file = LaunchConfiguration('map')
     params_file = LaunchConfiguration('params_file')
+    use_ekf = LaunchConfiguration('use_ekf')
+    # Clocks are synced with chrony (PC) + timesyncd (robot), so no offset.
+    time_offset = {'time_offset_seconds': 0.0}
 
     map_server = LifecycleNode(
         package='nav2_map_server',
@@ -60,38 +64,45 @@ def generate_launch_description():
             default_value=nav2_params,
             description='Absolute path to Nav2 parameters',
         ),
+        DeclareLaunchArgument(
+            'use_ekf',
+            default_value='false',
+            description='true: robot_localization EKF publishes '
+                        'odom -> base_link; false: taken directly from '
+                        '/utlidar/robot_odom',
+        ),
         Node(
             package='simple_go2_slam',
             executable='cloud_relay',
             name='cloud_relay',
-            parameters=[{
-                'time_offset_seconds': 0.0,
-                'auto_time_offset': True,
-            }],
+            parameters=[time_offset],
         ),
         Node(
             package='simple_go2_slam',
             executable='odom_relay',
             name='odom_relay',
-            parameters=[{
-                'time_offset_seconds': 0.0,
-                'auto_time_offset': True,
-            }],
+            parameters=[time_offset],
+        ),
+        Node(
+            package='simple_go2_slam',
+            executable='odom_to_tf',
+            name='odom_to_tf',
+            parameters=[time_offset],
+            condition=UnlessCondition(use_ekf),
         ),
         Node(
             package='simple_go2_slam',
             executable='imu_relay',
             name='imu_relay',
-            parameters=[{
-                'time_offset_seconds': 0.0,
-                'auto_time_offset': True,
-            }],
+            parameters=[time_offset],
+            condition=IfCondition(use_ekf),
         ),
         Node(
             package='robot_localization',
             executable='ekf_node',
             name='ekf_filter_node',
             parameters=[os.path.join(package_dir, 'config', 'ekf.yaml')],
+            condition=IfCondition(use_ekf),
         ),
         Node(
             package='pointcloud_to_laserscan',

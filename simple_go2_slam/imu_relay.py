@@ -8,16 +8,11 @@ class ImuRelay(Node):
     def __init__(self):
         super().__init__('imu_relay')
         self.declare_parameter('time_offset_seconds', 0.0)
-        self.declare_parameter('auto_time_offset', True)
         self.declare_parameter('angular_velocity_z_stddev', 0.10)
         self.declare_parameter('target_frame', 'base_link')
-        self.auto_time_offset = bool(
-            self.get_parameter('auto_time_offset').value
-        )
         self.time_offset = float(
             self.get_parameter('time_offset_seconds').value
         )
-        self.offset_initialized = not self.auto_time_offset
         self.angular_velocity_z_variance = float(
             self.get_parameter('angular_velocity_z_stddev').value
         ) ** 2
@@ -34,23 +29,6 @@ class ImuRelay(Node):
         )
 
     def callback(self, msg: Imu):
-        if not self.offset_initialized:
-            stamp = rclpy.time.Time.from_msg(msg.header.stamp)
-            if stamp.nanoseconds <= 0:
-                self.get_logger().warning(
-                    'Ignorando IMU con timestamp no válido durante la '
-                    'calibración temporal.'
-                )
-                return
-            self.time_offset = (
-                self.get_clock().now() - stamp
-            ).nanoseconds / 1e9
-            self.offset_initialized = True
-            self.get_logger().info(
-                'Offset temporal de IMU calculado automáticamente: '
-                f'{self.time_offset:.3f} s.'
-            )
-
         corrected = Imu()
         corrected.header = msg.header
         corrected.header.frame_id = self.target_frame
