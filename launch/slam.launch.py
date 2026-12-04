@@ -60,7 +60,19 @@ def generate_launch_description():
             name='robot_marker'
         ),
 
-        # 6. Pointcloud to LaserScan
+        # 6. Disabled temporarily to test camera visualization without
+        # publishing base_link -> camera_link.
+        # Node(
+        #     package='tf2_ros',
+        #     executable='static_transform_publisher',
+        #     name='camera_link_tf',
+        #     arguments=[
+        #         '0', '0', '0', '0', '0', '0',
+        #         'base_link', 'camera_link'
+        #     ]
+        #     ),
+
+        # 7. Pointcloud to LaserScan
         Node(
             package='pointcloud_to_laserscan',
             executable='pointcloud_to_laserscan_node',
@@ -72,7 +84,7 @@ def generate_launch_description():
             parameters=[param_file]
         ),
 
-        # 7. SLAM Toolbox
+        # 8. SLAM Toolbox
         Node(
             package='slam_toolbox',
             executable='sync_slam_toolbox_node',
@@ -93,7 +105,7 @@ def generate_launch_description():
                 'minimum_travel_heading': 0.10,
                 'minimum_time_interval': 0.10,
                 'min_laser_range': 0.45,
-                'max_laser_range': 4.0, # si cambio esto ahora mismo, no funciona bien!! no se por que 
+                'max_laser_range': 6.0, # si cambio esto ahora mismo, no funciona bien!! no se por que
                 'do_loop_closing': True,
                 'loop_search_maximum_distance': 10.0,
                 'loop_match_minimum_response_coarse': 0.25,
@@ -106,7 +118,7 @@ def generate_launch_description():
             }]
         ),
 
-        # 8. RViz2 con la configuración precargada
+        # 9. RViz2 con la configuración precargada
         Node(
             package='rviz2',
             executable='rviz2',
