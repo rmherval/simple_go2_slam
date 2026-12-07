@@ -73,8 +73,9 @@ controller_server:
       movement_time_allowance: 15.0
     goal_checker:
       plugin: nav2_controller::SimpleGoalChecker
-      xy_goal_tolerance: 0.30
-      yaw_goal_tolerance: 0.40
+      # Stop within 10 cm / 15 deg of the goal (was 30 cm / 23 deg).
+      xy_goal_tolerance: 0.10
+      yaw_goal_tolerance: 0.25
       stateful: true
     FollowPath:
       plugin: dwb_core::DWBLocalPlanner
@@ -100,7 +101,9 @@ controller_server:
       linear_granularity: 0.05
       angular_granularity: 0.05
       transform_tolerance: 0.5
-      xy_goal_tolerance: 0.30
+      # Must match the goal checker: DWB stops translating and only turns
+      # once it is inside this radius.
+      xy_goal_tolerance: 0.10
       trans_stopped_velocity: 0.05
       short_circuit_trajectory_evaluation: true
       critics: [RotateToGoal, Oscillation, ObstacleFootprint, PathAlign,
