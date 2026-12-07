@@ -7,7 +7,7 @@ Build once after changes (in the container):
 
 ## 1. Launch navigation with a controller (dwb, rpp or mppi)
 
-    ros2 launch simple_go2_slam navigation.launch.py map:=/root/ros2_ws/src/simple_go2_slam/maps/lab_map_v2.yaml controller:=rpp
+    ros2 launch simple_go2_slam navigation.launch.py map:=/root/ros2_ws/src/simple_go2_slam/maps/lab_map_v3.yaml controller:=rpp
 
 Set the initial pose with "2D Pose Estimate" in RViz.
 Optional: `max_vel:=0.3` (default 0.20 m/s for every controller).
