@@ -31,6 +31,7 @@ setup(
             'robot_marker = simple_go2_slam.robot_marker:main',
             'clock_offset = simple_go2_slam.time_offset:main',
             'goal_marker = simple_go2_slam.goal_marker:main',
+            'nav_metrics = simple_go2_slam.nav_metrics:main',
         ],
     },
 )

@@ -1,0 +1,37 @@
+# Regulated Pure Pursuit for the Go2, selected with controller:=rpp.
+# navigation.launch.py swaps this block in for controller_server.FollowPath
+# in nav2_params.yaml. Speeds are set by the max_vel launch argument
+# (desired_linear_vel is overwritten), so all controllers are compared at
+# the same top speed.
+FollowPath:
+  plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+  desired_linear_vel: 0.20
+  # Carrot distance: grows with speed (lookahead_time * v), clamped.
+  use_velocity_scaled_lookahead_dist: true
+  lookahead_dist: 0.5
+  min_lookahead_dist: 0.35
+  max_lookahead_dist: 0.9
+  lookahead_time: 1.5
+  transform_tolerance: 0.5
+  # Slow down in sharp curves and near the goal, but never below what the
+  # Go2 gait actually executes (~0.05 m/s; below it just steps in place).
+  use_regulated_linear_velocity_scaling: true
+  regulated_linear_scaling_min_radius: 0.9
+  regulated_linear_scaling_min_speed: 0.08
+  use_cost_regulated_linear_velocity_scaling: false
+  min_approach_linear_velocity: 0.05
+  approach_velocity_scaling_dist: 0.6
+  # Turn in place first when the path points away (> 45 deg), then walk.
+  use_rotate_to_heading: true
+  rotate_to_heading_min_angle: 0.785
+  rotate_to_heading_angular_vel: 0.5
+  # Nav2 default. RPP limits the turn to measured odom yaw rate +
+  # max_angular_accel * dt; with 0.8 that was 0.08 rad/s, which the Go2 only
+  # answers by stepping in place, so the final rotation never started.
+  max_angular_accel: 3.2
+  allow_reversing: false
+  # Stop if the carrot arc hits an obstacle within 1 s.
+  use_collision_detection: true
+  max_allowed_time_to_collision_up_to_carrot: 1.0
+  max_robot_pose_search_dist: 10.0
+  use_interpolation: true

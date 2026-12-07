@@ -1,24 +1,80 @@
 import os
+import tempfile
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    OpaqueFunction,
+)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import LifecycleNode, Node
 
 
-def generate_launch_description():
-    package_dir = get_package_share_directory('simple_go2_slam')
-    nav2_params = os.path.join(package_dir, 'config', 'nav2_params.yaml')
-    rviz_config = os.path.join(package_dir, 'rviz', 'slam.rviz')
+CONTROLLERS = ('dwb', 'rpp', 'mppi')
+CONTROLLER_FILE = os.path.expanduser('~/.ros/nav2_controller')
 
+
+def _write_params(context, package_dir):
+    """Return a params file with the chosen controller and top speed.
+
+    dwb keeps controller_server.FollowPath from params_file as is; rpp and
+    mppi replace that block with config/controller_<name>.yaml. max_vel is
+    applied to every controller and to the velocity smoother so runs are
+    comparable.
+    """
+    controller = LaunchConfiguration('controller').perform(context).lower()
+    if controller not in CONTROLLERS:
+        raise RuntimeError(
+            f"controller must be one of {CONTROLLERS}, got '{controller}'"
+        )
+    max_vel = float(LaunchConfiguration('max_vel').perform(context))
+    with open(LaunchConfiguration('params_file').perform(context)) as f:
+        params = yaml.safe_load(f)
+
+    ctrl = params['controller_server']['ros__parameters']
+    if controller != 'dwb':
+        path = os.path.join(
+            package_dir, 'config', f'controller_{controller}.yaml'
+        )
+        with open(path) as f:
+            ctrl['FollowPath'] = yaml.safe_load(f)['FollowPath']
+    follow = ctrl['FollowPath']
+    if controller == 'dwb':
+        follow['max_vel_x'] = max_vel
+        follow['max_speed_xy'] = max_vel
+    elif controller == 'rpp':
+        follow['desired_linear_vel'] = max_vel
+    else:
+        follow['vx_max'] = max_vel
+
+    smoother = params['velocity_smoother']['ros__parameters']
+    smoother['max_velocity'][0] = max_vel
+    smoother['min_velocity'][0] = -max_vel
+
+    # nav_metrics reads this to label its CSV rows with the controller.
+    os.makedirs(os.path.dirname(CONTROLLER_FILE), exist_ok=True)
+    with open(CONTROLLER_FILE, 'w') as f:
+        f.write(controller + '\n')
+
+    out = tempfile.NamedTemporaryFile(
+        mode='w', prefix=f'nav2_params_{controller}_', suffix='.yaml',
+        delete=False,
+    )
+    yaml.safe_dump(params, out, sort_keys=False)
+    out.close()
+    print(f'[navigation.launch] controller={controller} '
+          f'({follow["plugin"]}), max_vel={max_vel} m/s, params: {out.name}')
+    return out.name
+
+
+def _nav2_nodes(context, package_dir):
+    params_file = _write_params(context, package_dir)
     map_file = LaunchConfiguration('map')
-    params_file = LaunchConfiguration('params_file')
-    use_ekf = LaunchConfiguration('use_ekf')
-    clock_offset = LaunchConfiguration('clock_offset')
-
     map_server = LifecycleNode(
         package='nav2_map_server',
         executable='map_server',
@@ -52,6 +108,28 @@ def generate_launch_description():
             'node_names': ['map_server', 'amcl'],
         }],
     )
+    nav2 = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory('nav2_bringup'),
+            'launch',
+            'navigation_launch.py',
+        )),
+        launch_arguments={
+            'use_sim_time': 'false',
+            'params_file': params_file,
+            'autostart': 'true',
+        }.items(),
+    )
+    return [map_server, amcl, localization_lifecycle_manager, nav2]
+
+
+def generate_launch_description():
+    package_dir = get_package_share_directory('simple_go2_slam')
+    nav2_params = os.path.join(package_dir, 'config', 'nav2_params.yaml')
+    rviz_config = os.path.join(package_dir, 'rviz', 'slam.rviz')
+
+    use_ekf = LaunchConfiguration('use_ekf')
+    clock_offset = LaunchConfiguration('clock_offset')
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -62,6 +140,18 @@ def generate_launch_description():
             'params_file',
             default_value=nav2_params,
             description='Absolute path to Nav2 parameters',
+        ),
+        DeclareLaunchArgument(
+            'controller',
+            default_value='dwb',
+            description='Local controller: dwb (DWB, from params_file), '
+                        'rpp (Regulated Pure Pursuit) or mppi (MPPI)',
+        ),
+        DeclareLaunchArgument(
+            'max_vel',
+            default_value='0.20',
+            description='Top forward speed in m/s, applied to the chosen '
+                        'controller and the velocity smoother',
         ),
         DeclareLaunchArgument(
             'use_ekf',
@@ -145,21 +235,8 @@ def generate_launch_description():
             executable='goal_marker',
             name='goal_marker',
         ),
-        map_server,
-        amcl,
-        localization_lifecycle_manager,
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(
-                get_package_share_directory('nav2_bringup'),
-                'launch',
-                'navigation_launch.py',
-            )),
-            launch_arguments={
-                'use_sim_time': 'false',
-                'params_file': params_file,
-                'autostart': 'true',
-            }.items(),
-        ),
+        # map_server, AMCL and the Nav2 stack, with the chosen controller.
+        OpaqueFunction(function=_nav2_nodes, args=[package_dir]),
         Node(
             package='rviz2',
             executable='rviz2',
