@@ -133,6 +133,12 @@ def generate_launch_description():
                 package_dir, 'config', 'laserscan_params.yaml'
             )],
         ),
+        # Green arrow at the robot's map -> base_link pose (/robot_marker).
+        Node(
+            package='simple_go2_slam',
+            executable='robot_marker',
+            name='robot_marker',
+        ),
         map_server,
         amcl,
         localization_lifecycle_manager,
