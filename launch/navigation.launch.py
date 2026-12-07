@@ -139,6 +139,12 @@ def generate_launch_description():
             executable='robot_marker',
             name='robot_marker',
         ),
+        # Green arrow at the 2D Goal Pose until the goal succeeds.
+        Node(
+            package='simple_go2_slam',
+            executable='goal_marker',
+            name='goal_marker',
+        ),
         map_server,
         amcl,
         localization_lifecycle_manager,
