@@ -18,6 +18,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import PointCloud2, PointField
+from simple_go2_slam.time_offset import SharedTimeOffset
 
 _NUMPY_TYPES = {
     PointField.INT8: 'i1',
@@ -88,7 +89,6 @@ def world_to_body(points, translation, rotation):
 class CloudRelay(Node):
     def __init__(self):
         super().__init__('cloud_relay')
-        self.declare_parameter('time_offset_seconds', 0.0)
         self.declare_parameter('cloud_world_frame', 'odom')
         self.declare_parameter('output_frame', 'base_link')
         self.declare_parameter('max_odom_gap', 0.1)
@@ -96,9 +96,9 @@ class CloudRelay(Node):
         # The L1 gives few points per frame. Clouds are in the odom frame,
         # so the last N frames can be merged before slicing the scan.
         self.declare_parameter('accumulate_clouds', 3)
-        self.time_offset = float(
-            self.get_parameter('time_offset_seconds').value
-        )
+        # Odom and cloud are matched in robot time; the shared offset is
+        # applied only to the published stamp.
+        self.time_offset = SharedTimeOffset(self)
         self.cloud_world_frame = str(
             self.get_parameter('cloud_world_frame').value
         )
@@ -130,7 +130,7 @@ class CloudRelay(Node):
         )
         self.get_logger().info(
             f'CloudRelay: {self.cloud_world_frame} -> {self.output_frame} '
-            f'with /utlidar/robot_odom, time offset {self.time_offset:.3f} s.'
+            'with /utlidar/robot_odom.'
         )
 
     @staticmethod
@@ -236,11 +236,9 @@ class CloudRelay(Node):
         return out
 
     def publish(self, msg):
-        if self.time_offset != 0.0:
-            msg.header.stamp = (
-                rclpy.time.Time.from_msg(msg.header.stamp)
-                + rclpy.time.Duration(seconds=self.time_offset)
-            ).to_msg()
+        if not self.time_offset.ready:
+            return
+        msg.header.stamp = self.time_offset.correct(msg.header.stamp)
         self.pub.publish(msg)
 
 

@@ -5,7 +5,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import LifecycleNode, Node
 
 
@@ -17,8 +17,7 @@ def generate_launch_description():
     map_file = LaunchConfiguration('map')
     params_file = LaunchConfiguration('params_file')
     use_ekf = LaunchConfiguration('use_ekf')
-    # Clocks are synced with chrony (PC) + timesyncd (robot), so no offset.
-    time_offset = {'time_offset_seconds': 0.0}
+    clock_offset = LaunchConfiguration('clock_offset')
 
     map_server = LifecycleNode(
         package='nav2_map_server',
@@ -71,30 +70,48 @@ def generate_launch_description():
                         'odom -> base_link; false: taken directly from '
                         '/utlidar/robot_odom',
         ),
+        DeclareLaunchArgument(
+            'clock_offset',
+            default_value='auto',
+            description="Robot-to-PC clock offset in seconds, or 'auto' to "
+                        'measure it from /utlidar/robot_odom at startup',
+        ),
+        # 0. One clock offset for all /utlidar relays: the Go2 board clock
+        #    is not synced to the PC and its offset changes between days.
+        Node(
+            package='simple_go2_slam',
+            executable='clock_offset',
+            name='clock_offset',
+            parameters=[{
+                'mode': PythonExpression([
+                    "'auto' if '", clock_offset, "' == 'auto' else 'fixed'"
+                ]),
+                'fixed_offset_seconds': PythonExpression([
+                    "0.0 if '", clock_offset, "' == 'auto' else float('",
+                    clock_offset, "')"
+                ]),
+            }],
+        ),
         Node(
             package='simple_go2_slam',
             executable='cloud_relay',
             name='cloud_relay',
-            parameters=[time_offset],
         ),
         Node(
             package='simple_go2_slam',
             executable='odom_relay',
             name='odom_relay',
-            parameters=[time_offset],
         ),
         Node(
             package='simple_go2_slam',
             executable='odom_to_tf',
             name='odom_to_tf',
-            parameters=[time_offset],
             condition=UnlessCondition(use_ekf),
         ),
         Node(
             package='simple_go2_slam',
             executable='imu_relay',
             name='imu_relay',
-            parameters=[time_offset],
             condition=IfCondition(use_ekf),
         ),
         Node(

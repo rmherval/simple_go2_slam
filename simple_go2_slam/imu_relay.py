@@ -2,17 +2,15 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Imu
+from simple_go2_slam.time_offset import SharedTimeOffset
 
 
 class ImuRelay(Node):
     def __init__(self):
         super().__init__('imu_relay')
-        self.declare_parameter('time_offset_seconds', 0.0)
         self.declare_parameter('angular_velocity_z_stddev', 0.10)
         self.declare_parameter('target_frame', 'base_link')
-        self.time_offset = float(
-            self.get_parameter('time_offset_seconds').value
-        )
+        self.time_offset = SharedTimeOffset(self)
         self.angular_velocity_z_variance = float(
             self.get_parameter('angular_velocity_z_stddev').value
         ) ** 2
@@ -29,13 +27,12 @@ class ImuRelay(Node):
         )
 
     def callback(self, msg: Imu):
+        if not self.time_offset.ready:
+            return
         corrected = Imu()
         corrected.header = msg.header
         corrected.header.frame_id = self.target_frame
-        corrected.header.stamp = (
-            rclpy.time.Time.from_msg(msg.header.stamp)
-            + rclpy.time.Duration(seconds=self.time_offset)
-        ).to_msg()
+        corrected.header.stamp = self.time_offset.correct(msg.header.stamp)
         corrected.angular_velocity = msg.angular_velocity
         corrected.angular_velocity_covariance[8] = (
             self.angular_velocity_z_variance

@@ -29,6 +29,7 @@ setup(
             'odom_relay = simple_go2_slam.odom_relay:main',
             'imu_relay = simple_go2_slam.imu_relay:main',
             'robot_marker = simple_go2_slam.robot_marker:main',
+            'clock_offset = simple_go2_slam.time_offset:main',
         ],
     },
 )

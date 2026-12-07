@@ -3,7 +3,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 def generate_launch_description():
@@ -11,9 +11,7 @@ def generate_launch_description():
     param_file = os.path.join(pkg_dir, 'config', 'laserscan_params.yaml')
     ekf_param_file = os.path.join(pkg_dir, 'config', 'ekf.yaml')
     rviz_config_file = os.path.join(pkg_dir, 'rviz', 'slam.rviz')
-    # Clocks are synced with chrony (PC) + timesyncd (robot), so no offset.
-    # Set a manual value here only if the sync is not running.
-    time_offset_seconds = 0.0
+    clock_offset = LaunchConfiguration('clock_offset')
     use_ekf = LaunchConfiguration('use_ekf')
 
     return LaunchDescription([
@@ -25,20 +23,40 @@ def generate_launch_description():
                         '/utlidar/robot_odom',
         ),
 
+        DeclareLaunchArgument(
+            'clock_offset',
+            default_value='auto',
+            description="Robot-to-PC clock offset in seconds, or 'auto' to "
+                        'measure it from /utlidar/robot_odom at startup',
+        ),
+        # 0. One clock offset for all /utlidar relays: the Go2 board clock
+        #    is not synced to the PC and its offset changes between days.
+        Node(
+            package='simple_go2_slam',
+            executable='clock_offset',
+            name='clock_offset',
+            parameters=[{
+                'mode': PythonExpression([
+                    "'auto' if '", clock_offset, "' == 'auto' else 'fixed'"
+                ]),
+                'fixed_offset_seconds': PythonExpression([
+                    "0.0 if '", clock_offset, "' == 'auto' else float('",
+                    clock_offset, "')"
+                ]),
+            }],
+        ),
         # 1. Cloud relay: Unitree odom-frame cloud -> base_link
         Node(
             package='simple_go2_slam',
             executable='cloud_relay',
-            name='cloud_relay',
-            parameters=[{'time_offset_seconds': time_offset_seconds}]
+            name='cloud_relay'
         ),
 
         # 2. Odometry relay (/odom_local, used by Nav2 and the EKF)
         Node(
             package='simple_go2_slam',
             executable='odom_relay',
-            name='odom_relay',
-            parameters=[{'time_offset_seconds': time_offset_seconds}]
+            name='odom_relay'
         ),
 
         # 3a. Default: odom -> base_link straight from Unitree odometry
@@ -46,7 +64,6 @@ def generate_launch_description():
             package='simple_go2_slam',
             executable='odom_to_tf',
             name='odom_to_tf',
-            parameters=[{'time_offset_seconds': time_offset_seconds}],
             condition=UnlessCondition(use_ekf)
         ),
 
@@ -55,7 +72,6 @@ def generate_launch_description():
             package='simple_go2_slam',
             executable='imu_relay',
             name='imu_relay',
-            parameters=[{'time_offset_seconds': time_offset_seconds}],
             condition=IfCondition(use_ekf)
         ),
         Node(

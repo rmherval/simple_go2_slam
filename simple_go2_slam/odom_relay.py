@@ -2,19 +2,17 @@ import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from simple_go2_slam.time_offset import SharedTimeOffset
 
 
 class OdomRelay(Node):
     def __init__(self):
         super().__init__('odom_relay')
-        self.declare_parameter('time_offset_seconds', 0.0)
         self.declare_parameter('pose_xy_stddev', 0.05)
         self.declare_parameter('pose_yaw_stddev', 0.0872665)
         self.declare_parameter('twist_xy_stddev', 0.10)
         self.declare_parameter('twist_yaw_stddev', 0.10)
-        self.time_offset = float(
-            self.get_parameter('time_offset_seconds').value
-        )
+        self.time_offset = SharedTimeOffset(self)
         self.pose_xy_variance = float(
             self.get_parameter('pose_xy_stddev').value
         ) ** 2
@@ -40,12 +38,11 @@ class OdomRelay(Node):
         )
 
     def callback(self, msg: Odometry):
+        if not self.time_offset.ready:
+            return
         corrected = Odometry()
         corrected.header = msg.header
-        corrected.header.stamp = (
-            rclpy.time.Time.from_msg(msg.header.stamp)
-            + rclpy.time.Duration(seconds=self.time_offset)
-        ).to_msg()
+        corrected.header.stamp = self.time_offset.correct(msg.header.stamp)
         corrected.child_frame_id = msg.child_frame_id or 'base_link'
         corrected.pose = msg.pose
         corrected.twist = msg.twist
