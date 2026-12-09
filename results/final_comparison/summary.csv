@@ -1,0 +1,4 @@
+controller,scenario,runs,success_rate,time_s_mean,time_s_std,path_walked_m_mean,path_walked_m_std,path_ratio_mean,path_ratio_std,final_xy_error_m_mean,final_xy_error_m_std,final_yaw_error_deg_mean,final_yaw_error_deg_std,recoveries_mean,recoveries_std,amcl_xy_std_mean_m_mean,amcl_xy_std_mean_m_std
+dwb,free,3,1.0,34.143,0.623,6.015,0.152,0.97,0.02,0.056,0.019,11.716,2.135,0.333,0.577,0.24,0.022
+rpp,free,3,1.0,39.644,2.052,6.171,0.196,0.969,0.009,0.068,0.024,12.525,0.76,1.0,1.0,0.223,0.018
+mppi,free,3,1.0,34.6,4.041,6.117,0.268,0.994,0.044,0.093,0.003,2.278,2.536,0.0,0.0,0.339,0.093
