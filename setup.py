@@ -26,7 +26,12 @@ setup(
         'console_scripts': [
             'odom_to_tf = simple_go2_slam.odom_to_tf:main',
             'cloud_relay = simple_go2_slam.cloud_relay:main',
+            'odom_relay = simple_go2_slam.odom_relay:main',
+            'imu_relay = simple_go2_slam.imu_relay:main',
             'robot_marker = simple_go2_slam.robot_marker:main',
+            'clock_offset = simple_go2_slam.time_offset:main',
+            'goal_marker = simple_go2_slam.goal_marker:main',
+            'nav_metrics = simple_go2_slam.nav_metrics:main',
         ],
     },
 )

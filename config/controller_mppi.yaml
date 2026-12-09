@@ -1,0 +1,87 @@
+# MPPI (Model Predictive Path Integral) for the Go2, selected with
+# controller:=mppi. Needs ros-humble-nav2-mppi-controller installed.
+# navigation.launch.py swaps this block in for controller_server.FollowPath
+# in nav2_params.yaml; vx_max is overwritten by the max_vel launch argument.
+# Lighter than the Nav2 defaults (1000 samples, 10 Hz) so it runs on a
+# laptop CPU next to RViz.
+FollowPath:
+  plugin: nav2_mppi_controller::MPPIController
+  # 30 steps x 0.1 s = 3 s look-ahead; model_dt matches the 10 Hz
+  # controller_frequency.
+  time_steps: 30
+  model_dt: 0.1
+  batch_size: 1000
+  iteration_count: 1
+  temperature: 0.3
+  gamma: 0.015
+  motion_model: DiffDrive
+  vx_max: 0.20
+  vx_min: 0.0
+  vy_max: 0.0
+  wz_max: 0.5
+  vx_std: 0.2
+  vy_std: 0.0
+  wz_std: 0.4
+  prune_distance: 1.5
+  transform_tolerance: 0.5
+  reset_period: 1.0
+  regenerate_noises: false
+  visualize: false
+  TrajectoryVisualizer:
+    trajectory_step: 5
+    time_step: 3
+  critics: [ConstraintCritic, ObstaclesCritic, GoalCritic, GoalAngleCritic,
+            PathAlignCritic, PathFollowCritic, PathAngleCritic,
+            PreferForwardCritic]
+  ConstraintCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 4.0
+  GoalCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 5.0
+    threshold_to_consider: 1.0
+  GoalAngleCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 3.0
+    threshold_to_consider: 0.5
+  PreferForwardCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 5.0
+    threshold_to_consider: 0.5
+  ObstaclesCritic:
+    enabled: true
+    cost_power: 1
+    repulsion_weight: 1.5
+    critical_weight: 20.0
+    # Use the rectangular Go2 footprint, not a circle.
+    consider_footprint: true
+    collision_cost: 10000.0
+    collision_margin_distance: 0.10
+    near_goal_distance: 0.5
+  PathAlignCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 14.0
+    max_path_occupancy_ratio: 0.05
+    trajectory_point_step: 3
+    threshold_to_consider: 0.5
+    offset_from_furthest: 20
+    use_path_orientations: false
+  PathFollowCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 5.0
+    offset_from_furthest: 5
+    threshold_to_consider: 1.0
+  PathAngleCritic:
+    enabled: true
+    cost_power: 1
+    cost_weight: 2.0
+    offset_from_furthest: 4
+    threshold_to_consider: 0.5
+    max_angle_to_furthest: 1.0
+    forward_preference: true

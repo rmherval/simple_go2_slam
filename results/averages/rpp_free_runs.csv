@@ -1,0 +1,4 @@
+run_id,timestamp,controller,scenario,goal_x,goal_y,goal_yaw,result,success,time_s,path_walked_m,plan_length_m,path_ratio,final_xy_error_m,final_yaw_error_deg,recoveries,amcl_xy_std_mean_m,amcl_xy_std_max_m,amcl_yaw_std_mean_deg,amcl_yaw_std_max_deg
+6,2026-12-09T13:12:57,rpp,free,-4.2301,2.1502,1.4764,succeeded,1,38.5602,6.028,6.2331,0.9671,0.0849,13.0077,0,0.223,0.4604,10.9484,18.5555
+7,2026-12-09T13:17:46,rpp,free,-4.2301,2.1502,1.4764,succeeded,1,38.3605,6.0911,6.2282,0.978,0.0784,11.6488,1,0.205,0.311,10.6568,15.697
+10,2026-12-09T13:21:21,rpp,free,-4.2301,2.1502,1.4764,succeeded,1,42.0109,6.3945,6.6567,0.9606,0.0412,12.9187,2,0.2402,0.7753,12.9285,34.1327

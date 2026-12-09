@@ -2,3 +2,10 @@
 /frames_2026-10-18_14.15.35.pdf
 __pycache__/
 *.py[cod]
+build/
+install/
+log/
+nav_results/
+*.db3
+*.bag
+rosbag*/

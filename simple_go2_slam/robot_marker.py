@@ -35,9 +35,10 @@ class RobotMarker(Node):
         marker.scale.x = 0.35
         marker.scale.y = 0.05
         marker.scale.z = 0.05
-        marker.color.r = 0.1
-        marker.color.g = 0.9
-        marker.color.b = 0.1
+        # Purple robot arrow (the goal arrow is green).
+        marker.color.r = 0.6
+        marker.color.g = 0.1
+        marker.color.b = 0.9
         marker.color.a = 1.0
         marker.lifetime = Duration(seconds=0.3).to_msg()
 
